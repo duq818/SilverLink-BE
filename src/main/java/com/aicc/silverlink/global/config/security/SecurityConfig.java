@@ -1,6 +1,7 @@
 package com.aicc.silverlink.global.config.security;
 
 import com.aicc.silverlink.domain.session.service.SessionService;
+import com.aicc.silverlink.global.security.InternalApiKeyFilter;
 import com.aicc.silverlink.global.security.jwt.JwtAuthenticationFilter;
 import com.aicc.silverlink.global.security.jwt.JwtProperties;
 import com.aicc.silverlink.global.security.jwt.JwtTokenProvider;
@@ -37,6 +38,10 @@ public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final SessionService sessionService;
+    private final InternalApiKeyFilter internalApiKeyFilter;
+
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:http://localhost:5173,https://d1y2piyw58z1m3.cloudfront.net}")
+    private String allowedOrigins;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -70,8 +75,7 @@ public class SecurityConfig {
                                 "/api/data/inquiries/answered",
                                 "/calls/{callId}/llm/prompt",
                                 "/calls/{callId}/llm/reply",
-                                "/api/internal/callbot/**",
-                                "/api/debug/**")
+                                "/api/internal/callbot/**")
                         .permitAll()
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -86,6 +90,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()))
 
+                // Internal API key filter (runs before auth)
+                .addFilterBefore(internalApiKeyFilter, UsernamePasswordAuthenticationFilter.class)
                 // JWT 필터 추가
                 .addFilterBefore(
                         new JwtAuthenticationFilter(jwtTokenProvider, sessionService),
@@ -98,11 +104,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*")); // 개발중엔 모두 허용
+        config.setAllowedOrigins(List.of(allowedOrigins.split(",")));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of("Authorization")); // 프론트에서 헤더 읽을수 있게
-        config.setAllowCredentials(true); // 쿠키 주고받기 허용
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
+        config.setExposedHeaders(List.of("Authorization"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
@@ -115,7 +122,7 @@ public class SecurityConfig {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter()
-                    .write("{\"error\": \"UNAUTHORIZED\", \"message\": \"" + authException.getMessage() + "\"}");
+                    .write("{\"error\": \"UNAUTHORIZED\", \"message\": \"Authentication required\"}");
         };
 
     }

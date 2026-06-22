@@ -67,6 +67,10 @@ callbot:
   api:
     url: "http://localhost:5000"
 
+# Internal API key (CI 더미 값)
+internal:
+  api-key: "ci_dummy_internal_api_key"
+
 # AWS 설정 (CI에서는 S3 비활성화)
 cloud:
   aws:

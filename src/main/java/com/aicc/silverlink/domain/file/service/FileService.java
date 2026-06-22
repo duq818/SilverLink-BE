@@ -59,6 +59,7 @@ public class FileService {
      * 단일 파일 업로드
      */
     public FileUploadResponse uploadFile(MultipartFile file, String directory) {
+        validatePath(directory);
         if (s3Enabled) {
             return uploadToS3(file, directory);
         } else {
@@ -83,6 +84,7 @@ public class FileService {
      * 파일 삭제
      */
     public void deleteFile(String filePath) {
+        validatePath(filePath);
         if (s3Enabled) {
             deleteFromS3(filePath);
         } else {
@@ -179,6 +181,7 @@ public class FileService {
      * 파일 리소스 로드
      */
     public org.springframework.core.io.Resource loadFileAsResource(String filePath) {
+        validatePath(filePath);
         try {
             if (s3Enabled) {
                 // S3에서 파일 다운로드
@@ -212,6 +215,7 @@ public class FileService {
      * 파일 다운로드 (byte[] 반환)
      */
     public byte[] downloadFile(String filePath) {
+        validatePath(filePath);
         try {
             if (s3Enabled) {
                 GetObjectRequest getRequest = GetObjectRequest.builder()
@@ -324,6 +328,15 @@ public class FileService {
     }
 
     // ==================== Utility ====================
+
+    private void validatePath(String path) {
+        if (path == null || path.isBlank()) {
+            throw new IllegalArgumentException("파일 경로가 비어있습니다.");
+        }
+        if (path.contains("..") || path.startsWith("/") || path.contains("\\")) {
+            throw new IllegalArgumentException("허용되지 않는 파일 경로입니다: " + path);
+        }
+    }
 
     private String getExtension(String fileName) {
         if (fileName == null || !fileName.contains(".")) {
