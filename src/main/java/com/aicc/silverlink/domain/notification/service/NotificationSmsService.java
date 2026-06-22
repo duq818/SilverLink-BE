@@ -184,9 +184,12 @@ public class NotificationSmsService {
             log.info("[SMS] 발송 성공. sid={}, phone={}", message.getSid(), maskPhone(phone));
 
         } catch (Exception e) {
-            log.error("[SMS] 발송 실패. phone={}, error={}", maskPhone(phone), e.getMessage(), e);
+            log.error("[SMS] 발송 실패. phone={}, messageType={}, error={}",
+                    maskPhone(phone), smsLog.getMessageType(), e.getMessage(), e);
             smsLog.markFailed(e.getMessage());
             smsLogRepository.save(smsLog);
+            // SMS 발송 실패는 @Async 컨텍스트에서 호출되므로 예외를 재발생시키지 않음.
+            // 실패 상태는 SmsLog에 기록되어 추후 재발송/모니터링에 활용.
         }
     }
 

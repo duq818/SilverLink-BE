@@ -271,6 +271,7 @@ public class CallBotInternalService {
         try {
             return CallDailyStatus.StatusLevel.valueOf(status.toUpperCase());
         } catch (IllegalArgumentException e) {
+            log.warn("[CallBotInternalService] 알 수 없는 상태 값: '{}'. 무시합니다.", status);
             return null;
         }
     }
@@ -329,9 +330,12 @@ public class CallBotInternalService {
             // (제거됨) 리스너에서 처리함
 
         } catch (Exception e) {
-            log.error("❌ [긴급 알림 생성 실패] callId={}, error={}",
-                    callRecord.getId(), e.getMessage(), e);
-            // 알림 생성 실패해도 메시지 저장은 정상 진행 (예외 재발생 안 함)
+            log.error("❌ [긴급 알림 생성 실패] callId={}, elderlyId={}, error={}",
+                    callRecord.getId(),
+                    callRecord.getElderly() != null ? callRecord.getElderly().getId() : null,
+                    e.getMessage(), e);
+            // 알림 생성 실패해도 메시지 저장은 정상 진행되어야 하므로 예외를 재발생시키지 않음.
+            // 그러나 이 실패는 긴급 알림 누락을 의미하므로 모니터링 필수.
         }
     }
 

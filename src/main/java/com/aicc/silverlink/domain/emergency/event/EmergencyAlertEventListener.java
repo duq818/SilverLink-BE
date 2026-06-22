@@ -80,15 +80,18 @@ public class EmergencyAlertEventListener {
                             null // URL은 서비스 내부에서 결정하도록 위임 (아래 단계에서 Service 수정)
                     );
                 } catch (Exception e) {
-                    log.error("긴급 알림 Notification 생성 실패 userId={}", userId, e);
+                    log.error("[EmergencyAlertEventListener] Notification 생성 실패. userId={}, alertId={}, error={}",
+                            userId, event.getAlert().getId(), e.getMessage(), e);
                 }
             }
 
             log.info("[EmergencyAlertEventListener] 트랜잭션 커밋 후 알림 발송 완료. alertId={}, 수신자 수={}",
                     event.getAlert().getId(), event.getRecipientUserIds().size());
         } catch (Exception e) {
-            log.error("[EmergencyAlertEventListener] 알림 발송 중 오류. alertId={}, error={}",
-                    event.getAlert().getId(), e.getMessage(), e);
+            // @TransactionalEventListener에서 예외를 던지면 커밋된 트랜잭션에 영향을 주지 않지만,
+            // 긴급 알림 SSE/Notification 발송 전체가 실패한 것이므로 ERROR 레벨로 기록.
+            log.error("[EmergencyAlertEventListener] 알림 발송 중 오류 발생. alertId={}, 수신자 수={}, error={}",
+                    event.getAlert().getId(), event.getRecipientUserIds().size(), e.getMessage(), e);
         }
     }
 }

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -272,6 +273,7 @@ public class EmergencyAlertDto {
     /**
      * 실시간 알림용 응답 (WebSocket/SSE)
      */
+    @Slf4j
     @Getter
     @Builder
     public static class RealtimeResponse {
@@ -296,7 +298,8 @@ public class EmergencyAlertDto {
                 try {
                     elderlyAge = alert.getElderly().age();
                 } catch (Exception e) {
-                    // age logic failure (e.g. birthDate null)
+                    log.warn("어르신 나이 계산 실패 (elderlyId={}): {}",
+                            alert.getElderly().getId(), e.getMessage());
                 }
             }
 

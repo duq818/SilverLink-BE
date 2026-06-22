@@ -73,6 +73,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // ✅ SecurityContext에 인증 설정
                 SecurityContextHolder.getContext().setAuthentication(auth);
 
+            } catch (UnauthorizedException e) {
+                // 세션 만료 등 인증 실패 — SecurityContext를 비운 채 계속 진행하여
+                // Spring Security가 401을 반환하도록 함
+                SecurityContextHolder.clearContext();
+                logger.warn("Unauthorized: " + e.getMessage());
             } catch (ExpiredJwtException e) {
                 logger.warn("JWT Token Expired: " + e.getMessage());
             } catch (SignatureException e) {
@@ -82,8 +87,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (JwtException | IllegalArgumentException e) {
                 logger.error("Invalid JWT Token: " + e.getMessage());
             } catch (Exception e) {
-                logger.error("Authentication Error: " + e.getMessage());
-                e.printStackTrace();
+                SecurityContextHolder.clearContext();
+                logger.error("Authentication Error: " + e.getMessage(), e);
             }
         }
         filterChain.doFilter(request, response);

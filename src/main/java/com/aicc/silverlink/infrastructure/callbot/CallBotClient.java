@@ -51,8 +51,8 @@ public class CallBotClient {
             return true;
 
         } catch (RestClientException e) {
-            log.error("[CallBot] 전화 발신 요청 실패: elderlyId={}, error={}",
-                    request.getElderlyId(), e.getMessage());
+            log.error("[CallBot] 전화 발신 요청 실패: elderlyId={}, name={}, error={}",
+                    request.getElderlyId(), request.getElderlyName(), e.getMessage(), e);
             return false;
         }
     }

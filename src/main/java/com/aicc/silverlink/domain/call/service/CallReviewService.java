@@ -152,8 +152,9 @@ public class CallReviewService {
             });
 
         } catch (Exception e) {
-            log.error("상담사 리뷰 알림 전송 실패: ", e);
-            // 알림 실패가 리뷰 생성을 막지 않도록 예외 처리
+            log.error("[CallReviewService] 상담사 리뷰 알림 전송 실패. callId={}, counselorId={}, error={}",
+                    request.getCallId(), counselorId, e.getMessage(), e);
+            // 알림 실패가 리뷰 생성을 막지 않도록 예외를 전파하지 않음.
         }
 
         return ReviewResponse.from(savedReview);

@@ -170,7 +170,7 @@ public class FileService {
             return presignedUrl;
 
         } catch (Exception e) {
-            log.error("Failed to generate Pre-signed URL for: {}", s3Url, e);
+            log.error("Failed to generate Pre-signed URL for: {}. Returning null to caller.", s3Url, e);
             return null;
         }
     }

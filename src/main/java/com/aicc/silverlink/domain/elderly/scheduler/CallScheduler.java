@@ -51,9 +51,14 @@ public class CallScheduler {
                 successCount++;
             } else {
                 failCount++;
+                log.warn("[CallScheduler] 전화 발신 실패: elderlyId={}, name={}",
+                        request.getElderlyId(), request.getElderlyName());
             }
         }
 
         log.info("[CallScheduler] 전화 발신 완료: 성공={}, 실패={}", successCount, failCount);
+        if (failCount > 0) {
+            log.error("[CallScheduler] {}건의 전화 발신 실패 발생. 확인이 필요합니다.", failCount);
+        }
     }
 }

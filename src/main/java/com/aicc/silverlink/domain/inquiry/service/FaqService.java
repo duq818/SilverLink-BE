@@ -5,12 +5,14 @@ import com.aicc.silverlink.domain.inquiry.entity.Faq;
 import com.aicc.silverlink.domain.inquiry.entity.Faq.FaqCategory;
 import com.aicc.silverlink.domain.inquiry.repository.FaqRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -31,8 +33,7 @@ public class FaqService {
                 FaqCategory faqCategory = FaqCategory.valueOf(category.toUpperCase());
                 faqs = faqRepository.findAllByCategoryAndIsActiveTrueOrderByDisplayOrderAsc(faqCategory);
             } catch (IllegalArgumentException e) {
-                // Invalid category, return empty list or all? returning empty list is safer to
-                // indicate no match
+                log.warn("[FaqService] 유효하지 않은 FAQ 카테고리: '{}'", category);
                 return List.of();
             }
         }
