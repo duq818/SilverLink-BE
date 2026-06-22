@@ -1,7 +1,5 @@
 package com.aicc.silverlink.domain.guardian.service;
 
-import com.aicc.silverlink.domain.assignment.entity.AssignmentStatus;
-import com.aicc.silverlink.domain.assignment.repository.AssignmentRepository;
 import com.aicc.silverlink.domain.elderly.entity.Elderly;
 import com.aicc.silverlink.domain.elderly.repository.ElderlyRepository;
 import com.aicc.silverlink.domain.guardian.dto.GuardianElderlyResponse;
@@ -15,10 +13,11 @@ import com.aicc.silverlink.domain.guardian.repository.GuardianElderlyRepository;
 import com.aicc.silverlink.domain.guardian.repository.GuardianRepository;
 import com.aicc.silverlink.domain.user.entity.Role;
 import com.aicc.silverlink.domain.user.entity.User;
-import com.aicc.silverlink.domain.user.repository.UserRepository;
+import com.aicc.silverlink.global.util.AccessValidator;
+import com.aicc.silverlink.global.util.EntityFinder;
+import com.aicc.silverlink.global.util.UserRegistrationHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,27 +34,21 @@ public class GuardianService {
 
     private final GuardianRepository guardianRepository;
     private final GuardianElderlyRepository guardianElderlyRepository;
-    private final UserRepository userRepository;
     private final ElderlyRepository elderlyRepository;
-    private final AssignmentRepository assignmentRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final EntityFinder entityFinder;
+    private final UserRegistrationHelper registrationHelper;
+    private final AccessValidator accessValidator;
 
     @Transactional
     public GuardianResponse register(GuardianRequest request) {
-        if (userRepository.existsByLoginId(request.getLoginId())) {
-            throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
-        }
-        String encodedPassword = passwordEncoder.encode(request.getPassword());
-        User user = User.createLocal(
+        User user = registrationHelper.createAndSaveUser(
                 request.getLoginId(),
-                encodedPassword,
+                request.getPassword(),
                 request.getName(),
                 request.getPhone(),
                 request.getEmail(),
-                Role.GUARDIAN,
-                null // 자가 등록이므로 createdBy 없음
+                Role.GUARDIAN
         );
-        userRepository.save(user);
 
         Guardian guardian = Guardian.create(
                 user,
@@ -68,8 +61,7 @@ public class GuardianService {
     }
 
     public GuardianResponse getGuardian(Long id) {
-        Guardian guardian = guardianRepository.findByIdWithUser(id)
-                .orElseThrow(() -> new IllegalArgumentException("해당 보호자를 찾을 수 없습니다."));
+        Guardian guardian = entityFinder.getGuardianWithUser(id);
         return GuardianResponse.from(guardian);
     }
 
@@ -88,13 +80,12 @@ public class GuardianService {
     }
 
     public GuardianResponse getGuardianForCounselor(Long guardianId, Long counselorId) {
-        Guardian guardian = guardianRepository.findByIdWithUser(guardianId)
-                .orElseThrow(() -> new IllegalArgumentException("해당 보호자를 찾을 수 없습니다."));
+        Guardian guardian = entityFinder.getGuardianWithUser(guardianId);
 
         GuardianElderly relation = guardianElderlyRepository.findByGuardianId(guardianId)
                 .orElseThrow(() -> new IllegalArgumentException("이 보호자와 연결된 어르신 정보가 없습니다."));
 
-        validateAssignment(counselorId, relation.getElderly().getId());
+        accessValidator.validateCounselorAssignmentLegacy(counselorId, relation.getElderly().getId());
         return GuardianResponse.from(guardian);
     }
 
@@ -109,10 +100,8 @@ public class GuardianService {
             throw new IllegalArgumentException("이 보호자는 이미 다른 어르신을 담당하고 있습니다.");
         }
 
-        Guardian guardian = guardianRepository.findById(guardianId)
-                .orElseThrow(() -> new IllegalArgumentException("보호자를 찾을 수 없습니다."));
-        Elderly elderly = elderlyRepository.findById(elderlyId)
-                .orElseThrow(() -> new IllegalArgumentException("어르신을 찾을 수 없습니다."));
+        Guardian guardian = entityFinder.getGuardian(guardianId);
+        Elderly elderly = entityFinder.getElderly(elderlyId);
 
         GuardianElderly relation = GuardianElderly.create(guardian, elderly, relationType, LocalDateTime.now());
         guardianElderlyRepository.save(relation);
@@ -144,24 +133,13 @@ public class GuardianService {
         GuardianElderly guardianElderly = guardianElderlyRepository.findByGuardianId(guardianId)
                 .orElseThrow(() -> new IllegalArgumentException("보호할 어르신이 없습니다."));
 
-        validateAssignment(counselorId, guardianElderly.getElderly().getId());
+        accessValidator.validateCounselorAssignmentLegacy(counselorId, guardianElderly.getElderly().getId());
         return GuardianElderlyResponse.from(guardianElderly);
-    }
-
-    private void validateAssignment(Long counselorId, Long elderlyId) {
-        boolean isAssigned = assignmentRepository.existsByCounselor_IdAndElderly_IdAndStatus(
-                counselorId, elderlyId, AssignmentStatus.ACTIVE);
-
-        if (!isAssigned) {
-            log.warn("Access Denied: Counselor {} tried to access unassigned Elderly {}", counselorId, elderlyId);
-            throw new IllegalArgumentException("본인이 담당하는 어르신의 보호자 정보만 조회할 수 있습니다.");
-        }
     }
 
     @Transactional
     public void withdrawGuardian(Long guardianId) {
-        Guardian guardian = guardianRepository.findById(guardianId)
-                .orElseThrow(() -> new IllegalArgumentException("GUARDIAN_NOT_FOUND"));
+        Guardian guardian = entityFinder.getGuardian(guardianId);
 
         // 1. 관계 데이터 삭제 (서비스 상에서 즉시 분리)
         // 법적 보관이 필요하다면 이 매핑 데이터도 Soft Delete를 고려할 수 있지만,
@@ -176,8 +154,7 @@ public class GuardianService {
 
     @Transactional
     public GuardianResponse updateGuardianProfile(Long guardianId, GuardianUpdateRequest req) {
-        Guardian guardian = guardianRepository.findByIdWithUser(guardianId)
-                .orElseThrow(() -> new IllegalArgumentException("GUARDIAN_NOT_FOUND"));
+        Guardian guardian = entityFinder.getGuardianWithUser(guardianId);
 
         // User 정보 수정
         guardian.getUser().updateProfile(req.name(), req.phone(), req.email());

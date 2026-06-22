@@ -7,13 +7,12 @@ import com.aicc.silverlink.domain.counselor.dto.CounselorUpdateRequest;
 import com.aicc.silverlink.domain.counselor.entity.Counselor;
 import com.aicc.silverlink.domain.counselor.repository.CounselorRepository;
 import com.aicc.silverlink.domain.system.entity.AdministrativeDivision;
-import com.aicc.silverlink.domain.system.repository.AdministrativeDivisionRepository;
 import com.aicc.silverlink.domain.user.entity.Role;
 import com.aicc.silverlink.domain.user.entity.User;
-import com.aicc.silverlink.domain.user.repository.UserRepository;
+import com.aicc.silverlink.global.util.EntityFinder;
+import com.aicc.silverlink.global.util.UserRegistrationHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,33 +26,22 @@ import java.util.stream.Collectors;
 public class CounselorService {
 
     private final CounselorRepository counselorRepository;
-    private final UserRepository userRepository;
-    private final AdministrativeDivisionRepository divisionRepository;
     private final AssignmentRepository assignmentRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final EntityFinder entityFinder;
+    private final UserRegistrationHelper registrationHelper;
 
     @Transactional
     public CounselorResponse register(CounselorRequest request) {
-        if (userRepository.existsByLoginId(request.getLoginId())) {
-            throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
-        }
+        AdministrativeDivision division = entityFinder.getDivision(request.getAdmCode());
 
-        AdministrativeDivision division = divisionRepository.findById(request.getAdmCode())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 행정구역 코드입니다: " + request.getAdmCode()));
-
-        String encodedPassword = passwordEncoder.encode(request.getPassword());
-
-        User user = User.createLocal(
+        User user = registrationHelper.createAndSaveUser(
                 request.getLoginId(),
-                encodedPassword,
+                request.getPassword(),
                 request.getName(),
                 request.getPhone(),
                 request.getEmail(),
-                Role.COUNSELOR,
-                null // 자가 등록이므로 createdBy 없음
+                Role.COUNSELOR
         );
-
-        userRepository.save(user);
 
         Counselor counselor = Counselor.create(
                 user,
@@ -70,8 +58,7 @@ public class CounselorService {
     }
 
     public CounselorResponse getCounselor(Long id) {
-        Counselor counselor = counselorRepository.findByIdWithUser(id)
-                .orElseThrow(() -> new IllegalArgumentException("해당 상담사를 찾을 수 없습니다."));
+        Counselor counselor = entityFinder.getCounselorWithUser(id);
         int assignedCount = assignmentRepository.countActiveByCounselorId(counselor.getId());
         return CounselorResponse.from(counselor, assignedCount);
     }
@@ -91,8 +78,7 @@ public class CounselorService {
     @Transactional
     public CounselorResponse updateCounselor(Long id, CounselorUpdateRequest request) {
         // 1. 기존 상담사 정보 조회 (Fetch Join 등을 통해 User를 함께 가져오는 것을 권장)
-        Counselor counselor = counselorRepository.findByIdWithUser(id)
-                .orElseThrow(() -> new IllegalArgumentException("해당 상담사를 찾을 수 없습니다."));
+        Counselor counselor = entityFinder.getCounselorWithUser(id);
 
         // 2. 연관된 User 정보 업데이트 (User 엔티티에 updateProfile 메서드가 있어야 함)
         User user = counselor.getUser();

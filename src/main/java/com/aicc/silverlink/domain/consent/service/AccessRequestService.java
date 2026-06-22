@@ -16,6 +16,8 @@ import com.aicc.silverlink.domain.notification.service.NotificationService;
 import com.aicc.silverlink.domain.user.entity.Role;
 import com.aicc.silverlink.domain.user.entity.User;
 import com.aicc.silverlink.domain.user.repository.UserRepository;
+import com.aicc.silverlink.global.util.AccessValidator;
+import com.aicc.silverlink.global.util.EntityFinder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -52,6 +54,8 @@ public class AccessRequestService {
     private final GuardianElderlyRepository guardianElderlyRepository;
     private final com.aicc.silverlink.domain.assignment.repository.AssignmentRepository assignmentRepository;
     private final NotificationService notificationService;
+    private final EntityFinder entityFinder;
+    private final AccessValidator accessValidator;
 
     // ========== 보호자용 메서드 ==========
 
@@ -69,16 +73,14 @@ public class AccessRequestService {
                 guardianUserId, request.elderlyUserId(), request.scope());
 
         // 1. 요청자(보호자) 확인
-        User guardian = userRepository.findById(guardianUserId)
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+        User guardian = entityFinder.getUser(guardianUserId);
 
         if (guardian.getRole() != Role.GUARDIAN && guardian.getRole() != Role.COUNSELOR) {
             throw new IllegalArgumentException("ONLY_GUARDIAN_OR_COUNSELOR_CAN_REQUEST");
         }
 
         // 2. 대상 어르신 확인
-        Elderly elderly = elderlyRepository.findById(request.elderlyUserId())
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderly(request.elderlyUserId());
 
         // 3. 관계 확인
         if (guardian.getRole() == Role.GUARDIAN) {
@@ -384,18 +386,12 @@ public class AccessRequestService {
     // ========== 헬퍼 메서드 ==========
 
     private void validateAdmin(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
-
-        if (user.getRole() != Role.ADMIN) {
-            throw new IllegalArgumentException("ADMIN_ONLY");
-        }
+        accessValidator.validateAdminRole(userId);
     }
 
     private Admin getAdmin(Long userId) {
         validateAdmin(userId);
-        return adminRepository.findByIdWithUser(userId)
-                .orElseThrow(() -> new IllegalArgumentException("ADMIN_NOT_FOUND"));
+        return entityFinder.getAdmin(userId);
     }
 
 }

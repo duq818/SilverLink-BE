@@ -20,11 +20,11 @@ import com.aicc.silverlink.domain.elderly.repository.HealthInfoRepository;
 import com.aicc.silverlink.domain.guardian.dto.GuardianResponse;
 import com.aicc.silverlink.domain.guardian.repository.GuardianElderlyRepository;
 import com.aicc.silverlink.domain.system.entity.AdministrativeDivision;
-import com.aicc.silverlink.domain.system.repository.AdministrativeDivisionRepository;
 import com.aicc.silverlink.domain.user.entity.Role;
 import com.aicc.silverlink.domain.user.entity.User;
 import com.aicc.silverlink.domain.user.entity.UserStatus;
 import com.aicc.silverlink.domain.user.repository.UserRepository;
+import com.aicc.silverlink.global.util.EntityFinder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -55,16 +55,15 @@ public class ElderlyService {
     private final ElderlyRepository elderlyRepo;
     private final HealthInfoRepository healthRepo;
     private final UserRepository userRepo;
-    private final AdministrativeDivisionRepository divisionRepository;
     private final AccessRequestRepository accessRequestRepo;
+    private final EntityFinder entityFinder;
     private final GuardianElderlyRepository guardianElderlyRepo;
     private final AssignmentRepository assignmentRepo;
     private final CounselorService counselorService;
 
     @Transactional
     public ElderlySummaryResponse createElderly(ElderlyCreateRequest req) {
-        User user = userRepo.findById(req.userId())
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+        User user = entityFinder.getUser(req.userId());
 
         if (user.getStatus() == UserStatus.DELETED)
             throw new IllegalStateException("USER_DELETED");
@@ -75,9 +74,7 @@ public class ElderlyService {
             throw new IllegalStateException("ELDERLY_ALREADY_EXISTS");
         }
 
-        AdministrativeDivision division = divisionRepository.findById(req.admCode())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "존재하지 않는 행정구역 코드입니다: " + req.admCode()));
+        AdministrativeDivision division = entityFinder.getDivision(req.admCode());
 
         Elderly elderly = Elderly.create(user, division, req.birthDate(), req.gender());
         elderly.updateAddress(req.addressLine1(), req.addressLine2(), req.zipcode());
@@ -125,8 +122,7 @@ public class ElderlyService {
 
     @Transactional(readOnly = true)
     public ElderlyAdminDetailResponse getElderlyDetailForAdmin(Long elderlyUserId) {
-        Elderly elderly = elderlyRepo.findWithUserById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderlyWithUser(elderlyUserId);
 
         // 1. 연결된 보호자 정보
         GuardianResponse guardian = guardianElderlyRepo.findByElderlyId(elderlyUserId)
@@ -155,8 +151,7 @@ public class ElderlyService {
 
     @Transactional(readOnly = true)
     public ElderlySummaryResponse getSummary(Long elderlyUserId) {
-        Elderly elderly = elderlyRepo.findWithUserById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderlyWithUser(elderlyUserId);
 
         String guardianName = guardianElderlyRepo.findByElderlyId(elderlyUserId)
                 .map(ge -> ge.getGuardian().getUser().getName())
@@ -167,8 +162,7 @@ public class ElderlyService {
 
     @Transactional
     public void updateAddress(Long elderlyUserId, String line1, String line2, String zipcode) {
-        Elderly elderly = elderlyRepo.findById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderly(elderlyUserId);
         elderly.updateAddress(line1, line2, zipcode);
     }
 
@@ -177,11 +171,9 @@ public class ElderlyService {
      */
     @Transactional
     public void changeAdministrativeDivision(Long elderlyUserId, Long admCode) {
-        Elderly elderly = elderlyRepo.findById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderly(elderlyUserId);
 
-        AdministrativeDivision division = divisionRepository.findById(admCode)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 행정구역 코드입니다: " + admCode));
+        AdministrativeDivision division = entityFinder.getDivision(admCode);
 
         elderly.changeAdministrativeDivision(division);
         log.info("어르신 행정구역 변경 완료 - userId: {}, newAdmCode: {}", elderlyUserId, admCode);
@@ -210,8 +202,7 @@ public class ElderlyService {
         // 민감정보 쓰기 권한 확인
         assertCanWriteHealthInfo(requesterUserId, elderlyUserId);
 
-        Elderly elderly = elderlyRepo.findById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderly(elderlyUserId);
 
         ElderlyHealthInfo hi = healthRepo.findById(elderlyUserId)
                 .orElseGet(() -> ElderlyHealthInfo.create(elderly));
@@ -222,17 +213,14 @@ public class ElderlyService {
 
     @Transactional
     public ElderlySummaryResponse updateElderlyProfile(Long elderlyUserId, ElderlyUpdateRequest req) {
-        Elderly elderly = elderlyRepo.findWithUserById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderlyWithUser(elderlyUserId);
 
         elderly.getUser().updateProfile(req.name(), req.phone(), null);
         elderly.updateAddress(req.addressLine1(), req.addressLine2(), req.zipcode());
 
         // 행정구역 변경
         if (req.admCode() != null && !req.admCode().equals(elderly.getAdministrativeDivision().getAdmCode())) {
-            AdministrativeDivision newDivision = divisionRepository.findById(req.admCode())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "존재하지 않는 행정구역 코드입니다: " + req.admCode()));
+            AdministrativeDivision newDivision = entityFinder.getDivision(req.admCode());
             elderly.changeAdministrativeDivision(newDivision);
         }
 
@@ -253,8 +241,7 @@ public class ElderlyService {
 
     @Transactional
     public void withdrawElderly(Long elderlyUserId) {
-        Elderly elderly = elderlyRepo.findById(elderlyUserId)
-                .orElseThrow(() -> new IllegalArgumentException("ELDERLY_NOT_FOUND"));
+        Elderly elderly = entityFinder.getElderly(elderlyUserId);
 
         // 1. 활성화된 상담사 배정 종료
         assignmentRepo.findActiveByElderlyId(elderlyUserId)
@@ -275,8 +262,7 @@ public class ElderlyService {
         if (requesterUserId.equals(elderlyUserId))
             return; // 본인 허용
 
-        User requester = userRepo.findById(requesterUserId)
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+        User requester = entityFinder.getUser(requesterUserId);
 
         if (requester.getRole() == Role.ADMIN)
             return; // 관리자 허용
@@ -298,8 +284,7 @@ public class ElderlyService {
      * 민감정보 쓰기 권한 확인
      */
     private void assertCanWriteHealthInfo(Long requesterUserId, Long elderlyUserId) {
-        User requester = userRepo.findById(requesterUserId)
-                .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
+        User requester = entityFinder.getUser(requesterUserId);
 
         if (requester.getRole() == Role.ADMIN)
             return;

@@ -7,9 +7,8 @@ import com.aicc.silverlink.domain.admin.entity.Admin;
 import com.aicc.silverlink.domain.admin.entity.Admin.AdminLevel;
 import com.aicc.silverlink.domain.admin.repository.AdminRepository;
 import com.aicc.silverlink.domain.system.entity.AdministrativeDivision;
-import com.aicc.silverlink.domain.system.repository.AdministrativeDivisionRepository;
 import com.aicc.silverlink.domain.user.entity.User;
-import com.aicc.silverlink.domain.user.repository.UserRepository;
+import com.aicc.silverlink.global.util.EntityFinder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,8 +27,7 @@ import java.util.stream.Collectors;
 public class AdminServiceImpl implements AdminService {
 
     private final AdminRepository adminRepository;
-    private final UserRepository userRepository;
-    private final AdministrativeDivisionRepository divisionRepository;
+    private final EntityFinder entityFinder;
 
     /**
      * 관리자 생성
@@ -41,8 +39,7 @@ public class AdminServiceImpl implements AdminService {
                 request.getUserId(), request.getAdmCode(), request.getAdminLevel());
 
         // 사용자 존재 여부 확인
-        User user = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자입니다."));
+        User user = entityFinder.getUser(request.getUserId());
 
         // 이미 관리자로 등록되었는지 확인
         if (adminRepository.existsByUserId(request.getUserId())) {
@@ -50,8 +47,7 @@ public class AdminServiceImpl implements AdminService {
         }
 
         // 행정구역 존재 여부 확인
-        AdministrativeDivision division = divisionRepository.findById(request.getAdmCode())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 행정구역 코드입니다: " + request.getAdmCode()));
+        AdministrativeDivision division = entityFinder.getDivision(request.getAdmCode());
 
         // 관리자 생성 (adminLevel이 null이면 자동으로 결정됨)
         Admin admin = Admin.builder()
@@ -74,8 +70,7 @@ public class AdminServiceImpl implements AdminService {
     public AdminResponse getAdmin(Long userId) {
         log.info("관리자 조회 - userId: {}", userId);
 
-        Admin admin = adminRepository.findByIdWithUser(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 관리자입니다."));
+        Admin admin = entityFinder.getAdmin(userId);
 
         return AdminResponse.from(admin);
     }
@@ -135,8 +130,7 @@ public class AdminServiceImpl implements AdminService {
     public List<AdminResponse> getSubordinates(Long adminUserId) {
         log.info("하위 관리자 조회 - adminUserId: {}", adminUserId);
 
-        Admin admin = adminRepository.findByIdWithUser(adminUserId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 관리자입니다."));
+        Admin admin = entityFinder.getAdmin(adminUserId);
 
         return adminRepository.findSubordinates(
                         admin.getAdminLevel(),
@@ -155,8 +149,7 @@ public class AdminServiceImpl implements AdminService {
         log.info("권한 확인 - adminUserId: {}, targetAdmCode: {}",
                 adminUserId, targetAdmCode);
 
-        Admin admin = adminRepository.findByIdWithUser(adminUserId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 관리자입니다."));
+        Admin admin = entityFinder.getAdmin(adminUserId);
 
         boolean hasJurisdiction = admin.hasJurisdiction(targetAdmCode);
         log.info("권한 확인 결과: {}", hasJurisdiction);
@@ -173,12 +166,10 @@ public class AdminServiceImpl implements AdminService {
         log.info("관리자 정보 수정 - userId: {}, newAdmCode: {}",
                 userId, request.getAdmCode());
 
-        Admin admin = adminRepository.findByIdWithUser(userId)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 관리자입니다."));
+        Admin admin = entityFinder.getAdmin(userId);
 
         // 새로운 행정구역 존재 여부 확인
-        AdministrativeDivision newDivision = divisionRepository.findById(request.getAdmCode())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 행정구역 코드입니다: " + request.getAdmCode()));
+        AdministrativeDivision newDivision = entityFinder.getDivision(request.getAdmCode());
 
         // 담당 구역 변경 (레벨도 자동으로 재계산됨)
         admin.updateAdministrativeDivision(newDivision);
