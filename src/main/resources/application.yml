@@ -16,9 +16,9 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:silverlink}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:silverlink}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&useSSL=${DB_USE_SSL:true}&allowPublicKeyRetrieval=${DB_ALLOW_PUBLIC_KEY:false}
     username: ${DB_USER:root}
-    password: ${DB_PASSWORD:password}
+    password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -39,10 +39,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: ${JPA_DDL_AUTO:update}
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
-        format_sql: true
+        format_sql: ${JPA_FORMAT_SQL:false}
         physical_naming_strategy: org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy
         dialect: org.hibernate.dialect.MySQLDialect
 
@@ -55,7 +55,7 @@ security:
     concurrent-policy: KICK_OLD
     refresh-cookie-name: REFRESH_TOKEN
     refresh-cookie-path: /api/auth
-    refresh-cookie-secure: false
+    refresh-cookie-secure: ${AUTH_COOKIE_SECURE:true}
     refresh-cookie-same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
     webauthn:
       rp:
@@ -80,9 +80,9 @@ api:
 
 logging:
   level:
-    com.aicc.silverlink: debug
-    org.hibernate.SQL: debug
-    net.ttddyy.dsproxy: error  # datasource-proxy 쿼리 로그 비활성화
+    com.aicc.silverlink: ${LOG_LEVEL_APP:info}
+    org.hibernate.SQL: ${LOG_LEVEL_HIBERNATE:warn}
+    net.ttddyy.dsproxy: error
 
 twilio:
   account-sid: ${TWILIO_ACCOUNT_SID}
@@ -106,13 +106,16 @@ chatbot:
     url: ${CHATBOT_PYTHON_URL:http://localhost:5000}
   secret:
     header: "X-SilverLink-Secret"
-    key: ${CHATBOT_SECRET_KEY:X-SilverLink-Key!}
+    key: ${CHATBOT_SECRET_KEY}
 
 callbot:
   api:
     url: ${CALLBOT_API_URL:http://localhost:5000}
     connect-timeout: 5000
     read-timeout: 10000
+
+internal:
+  api-key: ${INTERNAL_API_KEY}
 
 
 

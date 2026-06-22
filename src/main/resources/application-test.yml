@@ -49,7 +49,16 @@ security:
     refresh-cookie-secure: false
     refresh-cookie-same-site: Lax
   jwt:
-    secret: +kVtu46jJtI6mRS/zjhmQDRWCeec6EGj5Hom/bUsFBT8Rt8Ib21NnqWBAGyrXnAbSgzVpnw3luPTkNwgmRZM0A==
+    secret: ${JWT_SECRET:test-only-not-for-production-change-me-00000000000000000000000000000000}
+
+chatbot:
+  python:
+    url: "http://localhost:5000"
+  secret:
+    key: "test-only-chatbot-key"
+
+internal:
+  api-key: "test-only-internal-key"
 
 logging:
   level:
