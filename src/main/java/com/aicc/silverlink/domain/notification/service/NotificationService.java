@@ -305,11 +305,16 @@ public class NotificationService {
 
                 sendRealtimeNotification(userId, saved);
             } catch (Exception e) {
-                log.warn("[NotificationService] 시스템 알림 생성 실패. userId={}", userId, e);
+                log.warn("[NotificationService] 시스템 알림 생성 실패. userId={}, title={}, error={}",
+                        userId, request.getTitle(), e.getMessage(), e);
             }
         }
 
-        log.info("[NotificationService] 시스템 알림 생성 완료. 발송 수={}", notifications.size());
+        int failCount = receiverIds.size() - notifications.size();
+        log.info("[NotificationService] 시스템 알림 생성 완료. 성공={}, 실패={}", notifications.size(), failCount);
+        if (failCount > 0) {
+            log.error("[NotificationService] {}건의 시스템 알림 생성 실패. 확인이 필요합니다.", failCount);
+        }
         return notifications;
     }
 
@@ -453,7 +458,8 @@ public class NotificationService {
         try {
             unifiedSseService.sendNotification(userId, notification);
         } catch (Exception e) {
-            log.warn("[NotificationService] SSE 전송 실패. userId={}", userId, e);
+            log.warn("[NotificationService] SSE 전송 실패. userId={}, notificationId={}, error={}",
+                    userId, notification.getId(), e.getMessage(), e);
         }
     }
 }

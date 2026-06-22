@@ -175,8 +175,8 @@ public class SmsService {
             sendSms(phone, message, smsLog, null);
 
         } catch (Exception e) {
-            log.error("[SmsService] 문의 답변 SMS 발송 실패. inquiryId={}, error={}",
-                    inquiryId, e.getMessage(), e);
+            log.error("[SmsService] 문의 답변 SMS 발송 실패. userId={}, inquiryId={}, error={}",
+                    receiver.getId(), inquiryId, e.getMessage(), e);
         }
     }
 
@@ -197,8 +197,8 @@ public class SmsService {
             sendSms(phone, message, smsLog, null);
 
         } catch (Exception e) {
-            log.error("[SmsService] 민원 답변 SMS 발송 실패. complaintId={}, error={}",
-                    complaintId, e.getMessage(), e);
+            log.error("[SmsService] 민원 답변 SMS 발송 실패. userId={}, complaintId={}, error={}",
+                    receiver.getId(), complaintId, e.getMessage(), e);
         }
     }
 
@@ -222,8 +222,8 @@ public class SmsService {
             sendSms(phone, message, smsLog, null);
 
         } catch (Exception e) {
-            log.error("[SmsService] 접근권한 승인 SMS 발송 실패. requestId={}, error={}",
-                    requestId, e.getMessage(), e);
+            log.error("[SmsService] 접근권한 승인 SMS 발송 실패. userId={}, requestId={}, error={}",
+                    receiver.getId(), requestId, e.getMessage(), e);
         }
     }
 
@@ -247,8 +247,8 @@ public class SmsService {
             sendSms(phone, message, smsLog, null);
 
         } catch (Exception e) {
-            log.error("[SmsService] 접근권한 거절 SMS 발송 실패. requestId={}, error={}",
-                    requestId, e.getMessage(), e);
+            log.error("[SmsService] 접근권한 거절 SMS 발송 실패. userId={}, requestId={}, error={}",
+                    receiver.getId(), requestId, e.getMessage(), e);
         }
     }
 

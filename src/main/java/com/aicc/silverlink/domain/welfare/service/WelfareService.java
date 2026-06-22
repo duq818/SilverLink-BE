@@ -253,7 +253,8 @@ public class WelfareService {
                 try {
                     finalServiceKey = URLDecoder.decode(trimmedKey, StandardCharsets.UTF_8);
                 } catch (Exception e) {
-                    /* ignore */ }
+                    log.warn("[WelfareService] serviceKey 디코딩 실패, 원본 값 사용: {}", e.getMessage());
+                }
             } else {
                 finalServiceKey = trimmedKey;
             }
