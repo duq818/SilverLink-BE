@@ -1,16 +1,16 @@
 package com.aicc.silverlink.domain.call.service;
 
-import com.aicc.silverlink.domain.assignment.repository.AssignmentRepository;
 import com.aicc.silverlink.domain.call.dto.CallReviewDto.*;
 import com.aicc.silverlink.domain.call.entity.CallDailyStatus;
 import com.aicc.silverlink.domain.call.entity.CallRecord;
 import com.aicc.silverlink.domain.call.entity.CounselorCallReview;
 import com.aicc.silverlink.domain.call.repository.*;
 import com.aicc.silverlink.domain.counselor.entity.Counselor;
-import com.aicc.silverlink.domain.counselor.repository.CounselorRepository;
 import com.aicc.silverlink.domain.guardian.repository.GuardianElderlyRepository;
 import com.aicc.silverlink.global.exception.BusinessException;
 import com.aicc.silverlink.global.exception.ErrorCode;
+import com.aicc.silverlink.global.util.AccessValidator;
+import com.aicc.silverlink.global.util.EntityFinder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -35,9 +35,9 @@ public class CallReviewService {
     private final CallSummaryRepository summaryRepository;
     private final CallEmotionRepository emotionRepository;
     private final CallDailyStatusRepository dailyStatusRepository;
-    private final CounselorRepository counselorRepository;
-    private final AssignmentRepository assignmentRepository;
     private final GuardianElderlyRepository guardianElderlyRepository;
+    private final EntityFinder entityFinder;
+    private final AccessValidator accessValidator;
     private final com.aicc.silverlink.domain.file.service.FileService fileService;
     private final com.aicc.silverlink.domain.notification.service.NotificationService notificationService;
 
@@ -47,7 +47,7 @@ public class CallReviewService {
      * 상담사가 담당하는 어르신들의 통화 기록 목록 조회
      */
     public Page<CallRecordSummaryResponse> getCallRecordsForCounselor(Long counselorId, Pageable pageable) {
-        validateCounselor(counselorId);
+        entityFinder.getCounselor(counselorId);
 
         Page<CallRecord> callRecords = callRecordRepository.findCallRecordsForCounselor(counselorId, pageable);
 
@@ -65,13 +65,13 @@ public class CallReviewService {
      * 통화 기록 상세 조회
      */
     public CallRecordDetailResponse getCallRecordDetail(Long callId, Long counselorId) {
-        validateCounselor(counselorId);
+        entityFinder.getCounselor(counselorId);
 
         CallRecord callRecord = callRecordRepository.findByIdWithDetails(callId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CALL_RECORD_NOT_FOUND));
 
         // 상담사가 해당 어르신을 담당하는지 확인
-        validateCounselorAssignment(counselorId, callRecord.getElderly().getId());
+        accessValidator.validateCounselorAssignment(counselorId, callRecord.getElderly().getId());
 
         // 아래 컬렉션들은 별도 쿼리로 조회 (MultipleBagFetchException 방지)
 
@@ -119,13 +119,13 @@ public class CallReviewService {
      */
     @Transactional
     public ReviewResponse createReview(Long counselorId, ReviewRequest request) {
-        Counselor counselor = validateCounselor(counselorId);
+        Counselor counselor = entityFinder.getCounselor(counselorId);
 
         CallRecord callRecord = callRecordRepository.findById(request.getCallId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.CALL_RECORD_NOT_FOUND));
 
         // 상담사가 해당 어르신을 담당하는지 확인
-        validateCounselorAssignment(counselorId, callRecord.getElderly().getId());
+        accessValidator.validateCounselorAssignment(counselorId, callRecord.getElderly().getId());
 
         // 이미 리뷰가 존재하는지 확인
         if (reviewRepository.existsByCallRecordIdAndCounselorId(request.getCallId(), counselorId)) {
@@ -164,7 +164,7 @@ public class CallReviewService {
      */
     @Transactional
     public ReviewResponse updateReview(Long counselorId, Long reviewId, ReviewRequest request) {
-        validateCounselor(counselorId);
+        entityFinder.getCounselor(counselorId);
 
         CounselorCallReview review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
@@ -184,7 +184,7 @@ public class CallReviewService {
      * 미확인 통화 건수 조회
      */
     public UnreviewedCountResponse getUnreviewedCount(Long counselorId) {
-        validateCounselor(counselorId);
+        entityFinder.getCounselor(counselorId);
 
         long unreviewedCount = callRecordRepository.countUnreviewedCallsForCounselor(counselorId);
         long totalCount = callRecordRepository.findCallRecordsForCounselor(counselorId, Pageable.unpaged())
@@ -200,7 +200,7 @@ public class CallReviewService {
      * 오늘의 통화 건수 조회
      */
     public long getTodayCallCount(Long counselorId) {
-        validateCounselor(counselorId);
+        entityFinder.getCounselor(counselorId);
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startOfDay = now.toLocalDate().atStartOfDay();
@@ -218,7 +218,7 @@ public class CallReviewService {
     public Page<GuardianCallReviewResponse> getCallReviewsForGuardian(Long guardianId, Long elderlyId,
             Pageable pageable) {
         // 보호자-어르신 관계 확인
-        validateGuardianElderlyRelation(guardianId, elderlyId);
+        accessValidator.validateGuardianElderlyRelation(guardianId, elderlyId);
 
         // CallRecord를 직접 조회 (리뷰 여부와 무관하게 모든 통화 포함 - 진행중인 통화 포함)
         Page<CallRecord> callRecords = callRecordRepository.findAllByElderlyId(elderlyId, pageable);
@@ -247,7 +247,7 @@ public class CallReviewService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CALL_RECORD_NOT_FOUND));
 
         // 보호자-어르신 관계 확인
-        validateGuardianElderlyRelation(guardianId, callRecord.getElderly().getId());
+        accessValidator.validateGuardianElderlyRelation(guardianId, callRecord.getElderly().getId());
 
         // 대화 데이터 로드 (prompts, responses)
         if (callRecord.getElderlyResponses().isEmpty()) {
@@ -269,25 +269,4 @@ public class CallReviewService {
         return GuardianCallReviewResponse.from(callRecord, latestReview, dailyStatus);
     }
 
-    // ===== Private Helper Methods =====
-
-    private Counselor validateCounselor(Long counselorId) {
-        return counselorRepository.findById(counselorId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-    }
-
-    private void validateCounselorAssignment(Long counselorId, Long elderlyId) {
-        boolean isAssigned = assignmentRepository.existsByCounselorIdAndElderlyIdAndStatusActive(
-                counselorId, elderlyId);
-        if (!isAssigned) {
-            throw new BusinessException(ErrorCode.NOT_ASSIGNED_ELDERLY);
-        }
-    }
-
-    private void validateGuardianElderlyRelation(Long guardianId, Long elderlyId) {
-        boolean hasRelation = guardianElderlyRepository.existsByGuardianIdAndElderlyId(guardianId, elderlyId);
-        if (!hasRelation) {
-            throw new BusinessException(ErrorCode.NOT_RELATED_ELDERLY);
-        }
-    }
 }
